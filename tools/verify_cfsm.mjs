@@ -758,6 +758,8 @@ async function main() {
     assert("④ 五个设置项都在", ["节点地球", "列表页顶部", "卡片形态", "显示的延迟线路", "主题模式"].every((l) => dlgInfo?.labels.includes(l)), JSON.stringify(dlgInfo?.labels))
     assert("④ 没有「备注显示位置」", !(dlgInfo?.labels || []).includes("备注显示位置"))
     assert("④ 卡片形态下拉 6 档、主题模式下拉 5 档（含跟随站点设置）", dlgInfo?.selects.find((s) => s.id === "cfsm-settings-cardStyle")?.opts.length === 6 && dlgInfo?.selects.find((s) => s.id === "cfsm-settings-themeMode")?.opts[0] === "跟随站点设置")
+    const taFit = await b.evalJS(`(() => { const el=document.getElementById('cfsm-settings-pingLines'); if(!el) return null; return { sh: el.scrollHeight, ch: el.clientHeight, sw: el.scrollWidth, cw: el.clientWidth } })()`)
+    assert("④ 「显示的延迟线路」文本框默认不溢出（无滚动条）", Boolean(taFit) && taFit.sh <= taFit.ch + 1 && taFit.sw <= taFit.cw + 1, JSON.stringify(taFit))
 
     await b.evalJS(`(() => {
       const setSel = (id, v) => { const el = document.getElementById(id); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, v); el.dispatchEvent(new Event('change', { bubbles: true })) }

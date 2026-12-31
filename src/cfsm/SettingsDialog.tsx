@@ -201,7 +201,7 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
                   disabled={saving}
                   onChange={(e) => setField("pingLines", e.target.value)}
                   className="cfsm-field cfsm-textarea"
-                  placeholder={"每行一条，例如：\n电信\n联通\n移动"}
+                  placeholder={"电信\n联通\n移动"}
                   spellCheck={false}
                 />
               </div>

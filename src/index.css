@@ -1560,7 +1560,11 @@ html.dark .ink-thumb {
   font-family: var(--family-mono);
   font-size: 12px;
   line-height: 1.6;
+  /* 原生滚动条（带上下箭头那根）不画了 —— 超出行数时仍可滚轮/键盘滚动。 */
+  scrollbar-width: none;
+  scrollbar-color: auto;
 }
+.cfsm-textarea::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .cfsm-switch {
   position: relative;
   display: inline-flex;
