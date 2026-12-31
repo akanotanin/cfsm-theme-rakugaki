@@ -1,0 +1,55 @@
+name: Publish build branch
+
+# 主题商店只认构建产物分支（根目录只有 index.html 与 assets/）。
+# main 每次变动 → 重新构建 CFSM 版 → 在 build 分支上追加提交（保留父链与历史）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-build
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Push dist/ to build branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # 保留上一次构建的 assets：Worker 会把分支版主题的 index.html 缓存最多 1 小时，
+          # 缓存里旧 HTML 仍引用旧的哈希文件名，删掉它们会让命中缓存的访客白屏。
+          git fetch --no-tags origin +refs/heads/build:refs/heads/prev-build || true
+          if git rev-parse --verify -q prev-build >/dev/null; then
+            git archive prev-build assets | tar --skip-old-files -x -C dist
+          fi
+          cd dist
+          git init -q -b build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 主题商店按 commit id 锁版本：新提交必须以上一次 build 的 tip 为父提交，
+          # 普通（fast-forward）push，绝不能再 force-push 覆盖历史。
+          git fetch --no-tags "$REMOTE" +refs/heads/build:refs/heads/prev-build || true
+          git add -A
+          if git rev-parse --verify -q prev-build >/dev/null; then
+            # 只移动 HEAD 到旧 tip（index 已暂存好当前 dist；工作区与暂存区不动），
+            # 随后的 commit 就是旧 tip 的直接子提交。
+            git reset --soft prev-build
+          fi
+          git commit -q --allow-empty -m "build: ${GITHUB_SHA::7}"
+          git push "$REMOTE" HEAD:refs/heads/build
