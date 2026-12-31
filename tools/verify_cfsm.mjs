@@ -564,7 +564,7 @@ async function main() {
   await b.send("Runtime.enable")
   await b.send("Page.enable")
   await b.send("Network.enable")
-  await b.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+  await b.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: Number(process.env.CFSM_DPR || 1), mobile: false })
   const base = `http://127.0.0.1:${PORT}`
 
   // 硬看门狗：Linux 上 headless Chrome / CDP 偶发卡住时别把作业挂到 6 分钟超时。
@@ -813,6 +813,22 @@ async function main() {
     assert("④ 恢复默认后页面回到亮色（preferred_theme=auto → 跟随系统）", (await b.evalJS(`document.documentElement.classList.contains('dark')`)) === false)
     assert("④ 恢复默认后地球开关回来", (await b.evalJS(`document.querySelectorAll('.globe-toggle').length`)) === 1)
 
+    // 暗色下的弹窗：访客把明暗切到暗色（只存他自己浏览器），核对纸质配色在暗色 token 下也成立。
+    await b.evalJS(`localStorage.setItem('theme','dark'); true`)
+    await b.send("Page.navigate", { url: "about:blank" })
+    await sleep(120)
+    await b.send("Page.navigate", { url: `${base}/#/` })
+    await b.waitFor(`${CARDS} >= 2`, 8000)
+    await sleep(300)
+    assert("④ 暗色访客偏好覆盖站点外观（html.dark）", Boolean(await b.evalJS(`document.documentElement.classList.contains('dark')`)))
+    await b.evalJS(`document.querySelector('[aria-label="主题设置"]')?.click(); true`)
+    await b.waitFor(`document.querySelector('[role="dialog"]') !== null`, 3000)
+    await sleep(200)
+    await shot(b, "cfsm-settings-dialog-dark.png")
+    await b.evalJS(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`)
+    await sleep(200)
+    assert("④ Esc 关闭弹窗", (await b.evalJS(`document.querySelector('[role="dialog"]') === null`)))
+
     /* ============================================================ ⑤ 私有站未登录 */
     lastStage = "⑤ 私有站未登录"; console.log("▶ " + lastStage)
     state.siteConfig.is_public = false
@@ -915,8 +931,10 @@ async function main() {
     await sleep(200)
     const mg = await b.evalJS(`(() => { const d=document.querySelector('[role="dialog"]'); const r=d.getBoundingClientRect(); return { t:r.top, l:r.left, b:r.bottom, r:r.right, vw:innerWidth, vh:innerHeight } })()`)
     assert("⑨ 手机视口弹窗完整在屏（不超出上下左右）", mg.t >= 0 && mg.l >= 0 && mg.b <= mg.vh + 1 && mg.r <= mg.vw + 1, JSON.stringify(mg))
+    const mobSave = await b.evalJS(`(() => { const d=document.querySelector('[role="dialog"]'); const btn=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='保存'); if(!btn) return null; const r=btn.getBoundingClientRect(); return { t:r.top, b:r.bottom, l:r.left, r:r.right, vw:innerWidth, vh:innerHeight } })()`)
+    assert("⑨ 手机弹窗底部按钮直接可见（不必滚到底）", Boolean(mobSave) && mobSave.t >= 0 && mobSave.b <= mobSave.vh && mobSave.l >= 0 && mobSave.r <= mobSave.vw, JSON.stringify(mobSave))
     await shot(b, "cfsm-settings-dialog-mobile.png")
-    await b.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: Number(process.env.CFSM_DPR || 1), mobile: false })
   } finally {
     clearTimeout(watchdog)
     try { b.ws?.close() } catch { /* 忽略 */ }

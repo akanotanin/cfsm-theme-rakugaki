@@ -4,6 +4,10 @@
  * 原版在 Monitor 面板的「主题 → 主题设置」里；CFSM 的后台没有第三方主题的动态表单（只有一格
  * `theme_options` JSON 文本框），所以把那张表单搬进主题：字段、分组、文案都照原版，保存走
  * 官方留给第三方主题的 `POST /api/theme_options`。匿名访客看不到这枚齿轮，页面与原版一致。
+ *
+ * 样式照 rakugaki 的手绘纸感走（gear 与顶栏那排图标同一枚墨线圆盘；弹窗是一张纸卡：
+ * 2px 墨线 + 歪圆角 + 硬影子，分组标题用手写批注，输入框与开关也都是同一支笔）——
+ * 样式集中在 index.css 的 `.cfsm-settings-*` 段。
  */
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -35,7 +39,7 @@ export function CfsmSettingsEntry() {
         ref={triggerRef}
         variant="ghost"
         size="icon"
-        className="cfsm-settings-toggle"
+        className="sk-icon cfsm-settings-toggle"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="主题设置"
@@ -103,7 +107,7 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      className="cfsm-settings-overlay fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget && !saving) onClose()
       }}
@@ -114,19 +118,22 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="cfsm-settings-title"
         tabIndex={-1}
-        className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-xl border bg-card p-5 text-card-foreground shadow-xl outline-none sm:rounded-xl"
+        className="cfsm-settings-panel flex max-h-[92svh] w-full max-w-lg flex-col overflow-hidden outline-none"
       >
-        <h2 id="cfsm-settings-title" className="text-base font-semibold">主题设置</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">站点级默认；访客仍可在顶栏自行切换卡片形态、地球与明暗。</p>
+        <div className="cfsm-settings-head px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
+          <h2 id="cfsm-settings-title" className="cfsm-settings-title">主题设置</h2>
+          <p className="cfsm-settings-lead">站点级默认；访客仍可在顶栏自行切换卡片形态、地球与明暗。</p>
+          <div className="sk-rule sk-rule-sm cfsm-settings-rule" aria-hidden="true" />
+        </div>
 
-        <div className="mt-4 space-y-4">
+        {/* 中间这节才是滚动区：表头与底部按钮固定（手机 390 上内容比弹窗高，
+            否则「保存 / 取消」会被卷到屏幕外看不到）。 */}
+        <div className="cfsm-settings-scroll px-5 sm:px-6">
+        <div className="cfsm-settings-body">
           {CFSM_FIELDS.map((field, i) => {
             if (field.type === "title") {
               return (
-                <h3
-                  key={`t-${i}`}
-                  className={`text-xs font-medium text-muted-foreground ${i === 0 ? "" : "border-t pt-3"}`}
-                >
+                <h3 key={`t-${i}`} className="cfsm-settings-group">
                   {field.label}
                 </h3>
               )
@@ -135,10 +142,10 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
             const helpId = `${id}-help`
             if (field.type === "boolean") {
               return (
-                <div key={field.key} className="flex items-start justify-between gap-3">
+                <div key={field.key} className="cfsm-settings-row">
                   <div className="min-w-0">
-                    <label htmlFor={id} className="text-sm font-medium">{field.label}</label>
-                    <p id={helpId} className="mt-0.5 text-xs text-muted-foreground">{field.help}</p>
+                    <label htmlFor={id} className="cfsm-settings-label">{field.label}</label>
+                    <p id={helpId} className="cfsm-settings-help">{field.help}</p>
                   </div>
                   <button
                     id={id}
@@ -148,16 +155,9 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
                     aria-describedby={helpId}
                     disabled={saving}
                     onClick={() => setField("globeOn", !values.globeOn)}
-                    className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
-                      values.globeOn ? "bg-foreground" : "bg-muted"
-                    }`}
+                    className="cfsm-switch"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`inline-block size-3.5 rounded-full bg-background shadow-sm transition-transform ${
-                        values.globeOn ? "translate-x-[1.1rem]" : "translate-x-[0.1rem]"
-                      }`}
-                    />
+                    <span aria-hidden="true" className="cfsm-switch-knob" />
                   </button>
                 </div>
               )
@@ -165,32 +165,34 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
             if (field.type === "select") {
               const value = values[field.key]
               return (
-                <div key={field.key}>
-                  <label htmlFor={id} className="text-sm font-medium">{field.label}</label>
-                  <p id={helpId} className="mt-0.5 text-xs text-muted-foreground">{field.help}</p>
-                  <select
-                    id={id}
-                    aria-describedby={helpId}
-                    value={value}
-                    disabled={saving}
-                    onChange={(e) => {
-                      if (field.key === "listTop") setField("listTop", e.target.value as CfsmFormValues["listTop"])
-                      else if (field.key === "cardStyle") setField("cardStyle", e.target.value as CfsmFormValues["cardStyle"])
-                      else setField("themeMode", e.target.value as CfsmFormValues["themeMode"])
-                    }}
-                    className="mt-1.5 w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground"
-                  >
-                    {field.options.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                <div key={field.key} className="cfsm-settings-field">
+                  <label htmlFor={id} className="cfsm-settings-label">{field.label}</label>
+                  <p id={helpId} className="cfsm-settings-help">{field.help}</p>
+                  <span className="cfsm-select-wrap">
+                    <select
+                      id={id}
+                      aria-describedby={helpId}
+                      value={value}
+                      disabled={saving}
+                      onChange={(e) => {
+                        if (field.key === "listTop") setField("listTop", e.target.value as CfsmFormValues["listTop"])
+                        else if (field.key === "cardStyle") setField("cardStyle", e.target.value as CfsmFormValues["cardStyle"])
+                        else setField("themeMode", e.target.value as CfsmFormValues["themeMode"])
+                      }}
+                      className="cfsm-field cfsm-select"
+                    >
+                      {field.options.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </span>
                 </div>
               )
             }
             return (
-              <div key={field.key}>
-                <label htmlFor={id} className="text-sm font-medium">{field.label}</label>
-                <p id={helpId} className="mt-0.5 text-xs text-muted-foreground">{field.help}</p>
+              <div key={field.key} className="cfsm-settings-field">
+                <label htmlFor={id} className="cfsm-settings-label">{field.label}</label>
+                <p id={helpId} className="cfsm-settings-help">{field.help}</p>
                 <textarea
                   id={id}
                   aria-describedby={helpId}
@@ -198,35 +200,39 @@ function CfsmSettingsDialog({ onClose }: { onClose: () => void }) {
                   value={values.pingLines}
                   disabled={saving}
                   onChange={(e) => setField("pingLines", e.target.value)}
-                  className="mt-1.5 w-full resize-y rounded-md border bg-background px-2 py-1.5 font-mono text-xs text-foreground"
+                  className="cfsm-field cfsm-textarea"
+                  placeholder={"每行一条，例如：\n电信\n联通\n移动"}
                   spellCheck={false}
                 />
               </div>
             )
           })}
         </div>
+        </div>
 
-        {error && (
-          <p role="alert" className="mt-3 text-xs text-destructive">保存失败：{error}</p>
-        )}
-
-        <div className="mt-5 flex items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={saving}
-            onClick={() => {
-              setValues({ ...CFSM_DEFAULTS })
-              setError("")
-            }}
-          >
-            恢复默认
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={saving} onClick={onClose}>取消</Button>
-            <Button size="sm" disabled={saving} onClick={() => void save()}>
-              {saving ? "保存中…" : "保存"}
+        <div className="cfsm-settings-foot px-5 pb-4 pt-3 sm:px-6 sm:pb-5">
+          {error && (
+            <p role="alert" className="cfsm-settings-error">保存失败：{error}</p>
+          )}
+          <div className="cfsm-settings-actions">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="sk-hand cfsm-settings-reset"
+              disabled={saving}
+              onClick={() => {
+                setValues({ ...CFSM_DEFAULTS })
+                setError("")
+              }}
+            >
+              恢复默认
             </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={saving} onClick={onClose}>取消</Button>
+              <Button size="sm" disabled={saving} onClick={() => void save()}>
+                {saving ? "保存中…" : "保存"}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
