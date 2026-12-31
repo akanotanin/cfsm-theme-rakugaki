@@ -555,7 +555,6 @@ async function gotoFresh(b, url, cookie) {
   await sleep(150)
 }
 
-const mark = (s) => console.log(`▶ ${s}`)
 const CARDS = `document.querySelectorAll('[data-node-card]').length`
 
 async function main() {
@@ -613,8 +612,8 @@ async function main() {
     assert("① 页脚有 Powered by CF-Server-Monitor", /Powered by CF-Server-Monitor/.test(bodyText))
     const linkTitle = await b.evalJS(`document.querySelector('.powered-by a')?.getAttribute('title') || ''`)
     assert("① Powered by 链接 title 带 version", /v2\.8\.8/.test(linkTitle), linkTitle)
-    const credit = await b.evalJS(`document.querySelector('.theme-credit')?.innerText || ''`)
-    assert("① 页脚署名 Rakugaki / CFSM", /Rakugaki\s*\/\s*CFSM/i.test(credit), credit)
+    const creditText = await b.evalJS(`document.querySelector('.theme-credit')?.innerText.trim() || ''`)
+    assert("① 页脚署名是 Rakugaki / CFSM（无 Theme: 前缀）", creditText === "Rakugaki / CFSM", creditText)
     const flagInfo = await b.evalJS(`(() => { const img = document.querySelector('[data-node-card] img[alt="JP"]'); return img ? { src: img.getAttribute('src'), nw: img.naturalWidth } : null })()`)
     assert("① 旗帜走 /flags/jp.svg（小写）且加载成功", Boolean(flagInfo) && /\/flags\/jp\.svg$/.test(flagInfo.src) && flagInfo.nw > 0, JSON.stringify(flagInfo))
     assert("① 卡片默认是延迟档：有 [data-latency] 块", (await b.evalJS(`document.querySelectorAll('[data-node-card] [data-latency]').length`)) >= 1)
